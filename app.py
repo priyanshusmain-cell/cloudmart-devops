@@ -1,6 +1,11 @@
+import os
 import json
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8000"))
+DB_PATH = os.getenv("DB_PATH", "orders.db")
 
 products = {
     "Laptop Stand": 1599,
@@ -10,7 +15,7 @@ products = {
     "Mouse": 899
 }
 
-with sqlite3.connect("orders.db") as db:
+with sqlite3.connect(DB_PATH) as db:
     db.execute("CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, product TEXT, price INTEGER)")
 
 class Handler(BaseHTTPRequestHandler):
@@ -33,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/products":
             self.reply(products)
         elif self.path == "/api/orders":
-            with sqlite3.connect("orders.db") as db:
+            with sqlite3.connect(DB_PATH) as db:
                 self.reply(db.execute("SELECT * FROM orders").fetchall())
         else:
             self.reply({"error": "Not found"}, 404)
@@ -50,11 +55,11 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError):
             return self.reply({"error": "Invalid product"}, 400)
 
-        with sqlite3.connect("orders.db") as db:
+        with sqlite3.connect(DB_PATH) as db:
             db.execute("INSERT INTO orders(product,price) VALUES (?,?)",
                        (product, price))
         self.reply({"message": "Order placed successfully!"}, 201)
 
-server = ThreadingHTTPServer(("127.0.0.1", 8000), Handler)
-print("CloudMart running at http://localhost:8000")
+server = ThreadingHTTPServer((HOST, PORT), Handler)
+print(f"CloudMart listening on {HOST} port {PORT}", flush=True)
 server.serve_forever()
