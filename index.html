@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudMart</title>
+<style>
+body{font-family:Arial;background:#f1f5f9;margin:0;color:#172033}
+header{background:#0f172a;color:white;padding:24px 8%;font-size:28px;font-weight:bold}
+.hero{background:#2563eb;color:white;padding:45px 8%}
+main{padding:25px 8%}
+#products{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px}
+.card{background:white;padding:24px;border-radius:15px;box-shadow:0 4px 12px #0001}
+button{background:#2563eb;color:white;border:none;padding:12px 20px;border-radius:8px;cursor:pointer}
+button:hover{background:#1e40af}
+.price{font-size:24px;font-weight:bold}
+footer{text-align:center;padding:40px;color:#64748b}
+</style>
+</head>
+<body>
+<header>☁ CloudMart</header>
+<div class="hero">
+<h1>Upgrade your workspace.</h1>
+<p>Discover everyday tech essentials.</p>
+</div>
+<main>
+<h2>Featured Products</h2>
+<div id="products"></div>
+<h2>Recent Orders</h2>
+<div id="orders"></div>
+</main>
+<footer>CloudMart | DevOps Project by Priyanshu Soni</footer>
+<script>
+async function load(){
+ const products=await fetch('/api/products').then(r=>r.json());
+ const icons=['💻','🔌','🖥️','⌨️','🖱️'];
+ Object.entries(products).forEach(([name,price],i)=>{
+ document.getElementById('products').innerHTML+=`
+ <div class="card">
+ <div style="font-size:50px">${icons[i]}</div>
+ <h3>${name}</h3>
+ <p class="price">₹${price}</p>
+ <button onclick="buy('${name}')">Buy Now</button>
+ </div>`;
+ });
+}
+async function buy(product){
+ const res=await fetch('/api/orders',{
+ method:'POST',
+ headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({product})
+ });
+ const data=await res.json();
+ alert(data.message||data.error);
+ showOrders();
+}
+async function showOrders(){
+ const orders=await fetch('/api/orders').then(r=>r.json());
+ document.getElementById('orders').innerHTML=
+ orders.reverse().slice(0,10).map(o=>
+ `<p>Order #${o[0]} — ${o[1]} — ₹${o[2]}</p>`
+ ).join('')||'No orders yet.';
+}
+load();
+showOrders();
+</script>
+</body>
+</html>
