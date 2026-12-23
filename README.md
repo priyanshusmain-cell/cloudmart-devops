@@ -51,8 +51,8 @@ Open http://localhost:8000
 
 - [x] Local application development
 - [x] Git initialization
-- [ ] GitHub integration
-- [ ] Docker containerization
+- [x] GitHub integration
+- [x] Docker containerization
 - [ ] Docker Compose and PostgreSQL
 - [ ] GitHub Actions CI/CD
 - [ ] Kubernetes orchestration
