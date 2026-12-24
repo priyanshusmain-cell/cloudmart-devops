@@ -7,6 +7,22 @@ HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "8000"))
 DB_PATH = os.getenv("DB_PATH", "orders.db")
 
+
+USE_POSTGRES = bool(os.getenv("DB_HOST"))
+
+def get_connection():
+    if USE_POSTGRES:
+        import psycopg
+        return psycopg.connect(
+            host=os.environ["DB_HOST"],
+            port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.environ["POSTGRES_DB"],
+            user=os.environ["POSTGRES_USER"],
+            password=os.environ["POSTGRES_PASSWORD"],
+            connect_timeout=5
+        )
+    return sqlite3.connect(DB_PATH)
+
 products = {
     "Laptop Stand": 1599,
     "USB Hub": 1299,
@@ -15,8 +31,17 @@ products = {
     "Mouse": 899
 }
 
-with sqlite3.connect(DB_PATH) as db:
-    db.execute("CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, product TEXT, price INTEGER)")
+with get_connection() as db:
+    if USE_POSTGRES:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                product TEXT NOT NULL,
+                price INTEGER NOT NULL
+            )
+        """)
+    else:
+        db.execute("CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, product TEXT, price INTEGER)")
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self, data, status=200):
@@ -38,8 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/products":
             self.reply(products)
         elif self.path == "/api/orders":
-            with sqlite3.connect(DB_PATH) as db:
-                self.reply(db.execute("SELECT * FROM orders").fetchall())
+            with get_connection() as db:
+                self.reply(db.execute("SELECT * FROM orders ORDER BY id").fetchall())
         else:
             self.reply({"error": "Not found"}, 404)
 
@@ -55,8 +80,10 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError):
             return self.reply({"error": "Invalid product"}, 400)
 
-        with sqlite3.connect(DB_PATH) as db:
-            db.execute("INSERT INTO orders(product,price) VALUES (?,?)",
+        with get_connection() as db:
+            db.execute("INSERT INTO orders(product,price) VALUES (%s,%s)"
+                       if USE_POSTGRES else
+                       "INSERT INTO orders(product,price) VALUES (?,?)",
                        (product, price))
         self.reply({"message": "Order placed successfully!"}, 201)
 
