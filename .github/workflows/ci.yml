@@ -70,6 +70,39 @@ jobs:
       - name: Run automated API tests
         run: python -m unittest discover -s tests -v
 
+      - name: Trivy Security Report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: 'cloudmart:v2'
+          format: 'table'
+          scanners: 'vuln'
+          exit-code: '0'
+          ignore-unfixed: false
+          severity: 'LOW,MEDIUM,HIGH,CRITICAL'
+
+      - name: Trivy Security Gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: 'cloudmart:v2'
+          format: 'table'
+          scanners: 'vuln'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'HIGH,CRITICAL'
+
+      - name: Export tested Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+        run: docker save cloudmart:v2 -o cloudmart.tar
+
+      - name: Upload tested Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudmart-image
+          path: cloudmart.tar
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --tail=100
@@ -77,3 +110,50 @@ jobs:
       - name: Clean up CI containers
         if: always()
         run: docker compose down -v
+
+  publish:
+    name: Publish Docker Image to GHCR
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+
+    permissions:
+      contents: read
+      packages: write
+
+    env:
+      IMAGE_NAME: ghcr.io/priyanshusmain-cell/cloudmart-devops
+
+    steps:
+      - name: Download tested Docker image
+        uses: actions/download-artifact@v5
+        with:
+          name: cloudmart-image
+
+      - name: Load Docker image
+        run: docker load -i cloudmart.tar
+
+      - name: Login to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io             -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Tag and publish Docker image
+        run: |
+          docker tag cloudmart:v2 "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker tag cloudmart:v2 "$IMAGE_NAME:$GITHUB_REF_NAME"
+
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA"
+          docker push "$IMAGE_NAME:$GITHUB_REF_NAME"
+
+      - name: Publish latest tag for main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker tag cloudmart:v2 "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
+
+      - name: Logout from GHCR
+        if: always()
+        run: docker logout ghcr.io
