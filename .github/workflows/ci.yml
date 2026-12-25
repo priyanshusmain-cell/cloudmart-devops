@@ -70,6 +70,26 @@ jobs:
       - name: Run automated API tests
         run: python -m unittest discover -s tests -v
 
+      - name: Trivy Security Report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: 'cloudmart:v2'
+          format: 'table'
+          scanners: 'vuln'
+          exit-code: '0'
+          ignore-unfixed: false
+          severity: 'LOW,MEDIUM,HIGH,CRITICAL'
+
+      - name: Trivy Security Gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: 'cloudmart:v2'
+          format: 'table'
+          scanners: 'vuln'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'HIGH,CRITICAL'
+
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --tail=100
