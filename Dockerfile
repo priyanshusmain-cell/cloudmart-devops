@@ -19,7 +19,7 @@ RUN groupadd --gid 10001 cloudmart \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py index.html ./
+COPY --chmod=644 app.py index.html ./
 
 USER cloudmart
 
