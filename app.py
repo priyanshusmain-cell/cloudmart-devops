@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +24,37 @@ def get_connection():
         )
     return sqlite3.connect(DB_PATH)
 
+
+def startup_connection():
+    if not USE_POSTGRES:
+        return get_connection()
+
+    import psycopg
+
+    max_attempts = 8
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            connection = get_connection()
+            print("Database connection established", flush=True)
+            return connection
+
+        except psycopg.OperationalError:
+            if attempt == max_attempts:
+                print("Database connection failed after retries", flush=True)
+                raise
+
+            delay = min(2 ** (attempt - 1), 15)
+
+            print(
+                f"Database unavailable. Attempt {attempt}/{max_attempts}. "
+                f"Retrying in {delay} seconds.",
+                flush=True
+            )
+
+            time.sleep(delay)
+
+
 products = {
     "Laptop Stand": 1599,
     "USB Hub": 1299,
@@ -31,7 +63,7 @@ products = {
     "Mouse": 899
 }
 
-with get_connection() as db:
+with startup_connection() as db:
     if USE_POSTGRES:
         db.execute("""
             CREATE TABLE IF NOT EXISTS orders (
@@ -60,6 +92,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(file.read())
         elif self.path == "/health":
             self.reply({"status": "healthy"})
+        elif self.path == "/ready":
+            try:
+                with get_connection() as db:
+                    db.execute("SELECT 1").fetchone()
+                self.reply({"status": "ready"})
+            except Exception:
+                self.reply({"status": "not ready"}, 503)
         elif self.path == "/api/products":
             self.reply(products)
         elif self.path == "/api/orders":

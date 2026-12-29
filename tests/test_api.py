@@ -22,6 +22,14 @@ class TestCloudMart(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(data["status"], "healthy")
 
+    def test_readiness(self):
+        with urllib.request.urlopen(
+            BASE_URL + "/ready", timeout=7
+        ) as response:
+            data = json.load(response)
+            self.assertEqual(response.status, 200)
+            self.assertEqual(data["status"], "ready")
+
     def test_products(self):
         with urllib.request.urlopen(
             BASE_URL + "/api/products", timeout=5
