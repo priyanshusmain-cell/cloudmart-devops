@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudmart-config
+  namespace: cloudmart
+data:
+  POSTGRES_DB: "cloudmart"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  HOST: "0.0.0.0"
+  PORT: "8000"

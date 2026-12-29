@@ -26,3 +26,4 @@ venv/
 # Operating system
 .DS_Store
 Thumbs.db
+!.env.example
