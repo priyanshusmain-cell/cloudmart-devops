@@ -1,0 +1,16 @@
+apiVersion: v2
+name: cloudmart
+description: Helm chart for CloudMart e-commerce application with PostgreSQL and autoscaling
+type: application
+version: 0.1.0
+appVersion: "v4"
+
+maintainers:
+  - name: Priyanshu Soni
+
+keywords:
+  - cloudmart
+  - ecommerce
+  - kubernetes
+  - postgresql
+  - autoscaling

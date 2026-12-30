@@ -1,0 +1,34 @@
+# CloudMart development environment
+
+replicaCount: 2
+
+image:
+  repository: cloudmart
+  tag: "v4"
+  pullPolicy: Never
+
+service:
+  type: ClusterIP
+  port: 80
+
+postgresql:
+  database: cloudmart_dev
+  existingSecret: cloudmart-secret
+
+  persistence:
+    storageClass: standard
+    size: 1Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 60
