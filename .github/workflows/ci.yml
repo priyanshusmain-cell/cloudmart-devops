@@ -111,9 +111,71 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  helm-validation:
+    name: Validate and Package Helm Chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: 'v4.3.3'
+
+      - name: Verify Helm installation
+        run: helm version
+
+      - name: Lint Helm chart
+        run: |
+          helm lint ./helm/cloudmart
+          helm lint ./helm/cloudmart -f helm/cloudmart/values-dev.yaml
+
+      - name: Render Kubernetes manifests
+        run: |
+          helm template dev ./helm/cloudmart --namespace cloudmart-helm -f helm/cloudmart/values-dev.yaml > rendered.yaml
+          grep '^kind:' rendered.yaml
+
+      - name: Validate autoscaling configuration
+        run: |
+          grep -q '^kind: HorizontalPodAutoscaler$' rendered.yaml
+
+          helm template dev ./helm/cloudmart --namespace cloudmart-helm -f helm/cloudmart/values-dev.yaml --set autoscaling.enabled=false --set replicaCount=3 > disabled-hpa.yaml
+
+          if grep -q '^kind: HorizontalPodAutoscaler$' disabled-hpa.yaml; then
+            echo "HPA incorrectly rendered"
+            exit 1
+          fi
+
+          grep -q '^  replicas: 3$' disabled-hpa.yaml
+
+      - name: Package Helm chart
+        run: |
+          mkdir -p helm-packages
+          helm package ./helm/cloudmart --destination helm-packages
+
+      - name: Validate packaged chart
+        run: |
+          helm lint helm-packages/*.tgz
+          helm template dev helm-packages/*.tgz --namespace cloudmart-helm -f helm/cloudmart/values-dev.yaml > packaged.yaml
+          diff -u rendered.yaml packaged.yaml
+
+      - name: Upload Helm chart artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudmart-helm-chart
+          path: helm-packages/*.tgz
+          retention-days: 7
+          if-no-files-found: error
+
   publish:
     name: Publish Docker Image to GHCR
-    needs: build-and-test
+    needs: [build-and-test, helm-validation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')

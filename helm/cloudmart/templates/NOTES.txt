@@ -1,0 +1,38 @@
+CloudMart deployment instructions
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Chart Version: {{ .Chart.Version }}
+Application Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+
+1. Check application pods:
+
+   kubectl get pods -n {{ .Release.Namespace }}
+
+2. Check services:
+
+   kubectl get svc -n {{ .Release.Namespace }}
+
+3. Access CloudMart:
+
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "cloudmart.fullname" . }} 8081:{{ .Values.service.port }}
+
+4. Open in browser:
+
+   http://localhost:8081
+
+5. Verify application health:
+
+   curl http://localhost:8081/health
+   curl http://localhost:8081/ready
+
+{{ if .Values.autoscaling.enabled }}
+6. Monitor autoscaling:
+
+   kubectl get hpa -n {{ .Release.Namespace }} -w
+{{ end }}
+
+7. Check persistent storage:
+
+   kubectl get pvc -n {{ .Release.Namespace }}
+

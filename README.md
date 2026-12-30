@@ -67,7 +67,8 @@ Open http://localhost:8000
 - [x] Application resilience and health probes
 - [ ] Terraform infrastructure provisioning
 - [ ] AWS deployment
-- [ ] Helm and Argo CD
+- [x] Helm chart development and deployment
+- [ ] Argo CD and GitOps
 - [ ] Prometheus and Grafana
 - [x] DevSecOps integration with Trivy
 
@@ -245,3 +246,100 @@ BASE_URL=http://127.0.0.1:8080 python3 -m unittest discover -s tests -v
 - Container images are scanned using Trivy.
 - The local Kind setup uses --kubelet-insecure-tls for Metrics Server.
   Production clusters should use trusted kubelet serving certificates.
+
+
+## Helm Chart Deployment
+
+CloudMart includes a custom Helm chart for configurable
+Kubernetes deployments.
+
+### Helm Features
+
+- Reusable Kubernetes resource templates
+- Environment-specific configuration
+- Configurable Horizontal Pod Autoscaling
+- PostgreSQL StatefulSet with persistent storage
+- External Kubernetes Secret references
+- ConfigMap checksum-based application rollouts
+- Deployment upgrades and rollbacks
+- Automated Helm chart validation and packaging in CI
+
+### Prerequisites
+
+- Kubernetes cluster
+- Helm CLI
+- Metrics Server when autoscaling is enabled
+- Application image available on worker nodes
+- Kubernetes Secret containing POSTGRES_USER and POSTGRES_PASSWORD
+- Compatible storage class
+
+### Validate Chart
+
+```bash
+helm lint ./helm/cloudmart -f helm/cloudmart/values-dev.yaml
+```
+
+### Render Templates
+
+```bash
+helm template dev ./helm/cloudmart   --namespace cloudmart-helm   -f helm/cloudmart/values-dev.yaml
+```
+
+### Install Release
+
+Create the cloudmart-helm namespace and cloudmart-secret
+Secret before installation.
+
+```bash
+helm install dev ./helm/cloudmart   --namespace cloudmart-helm   -f helm/cloudmart/values-dev.yaml   --wait --timeout 5m
+```
+
+### Access Application
+
+```bash
+kubectl port-forward -n cloudmart-helm svc/dev-cloudmart 8081:80
+```
+
+Open http://localhost:8081
+
+### Release Management
+
+```bash
+helm list -A
+helm history dev -n cloudmart-helm
+helm status dev -n cloudmart-helm
+```
+
+### Package Chart
+
+```bash
+helm package ./helm/cloudmart --destination /tmp
+```
+
+### Verified Deployment Results
+
+| Test | Result |
+|------|--------|
+| Chart version | 0.1.0 |
+| Application version | v4 |
+| Generated Kubernetes resources | 6 |
+| Integration tests | 7/7 passed |
+| Database isolation | Verified |
+| Helm upgrade | Successful |
+| Helm rollback | Successful |
+| Persistent volume retention | Verified |
+
+### Helm CI Pipeline
+
+GitHub Actions is configured to validate the Helm chart
+alongside application testing.
+
+- Chart linting
+- Kubernetes manifest rendering
+- Conditional autoscaling validation
+- Chart packaging
+- Packaged manifest comparison
+- Workflow artifact upload
+
+Docker image publishing requires both application and
+Helm validation jobs to succeed.
